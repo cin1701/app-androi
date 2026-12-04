@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "Chấm Công Cá Nhân & Phiếu Lương",
+  "short_name": "Chấm Công",
+  "description": "Ứng dụng chấm công dọc hàng ngày, thống kê nghỉ phép và tính phiếu lương cá nhân chi tiết theo bảng công.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "vi",
+  "categories": ["productivity", "utilities", "finance"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

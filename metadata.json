@@ -1,0 +1,6 @@
+{
+  "name": "Chấm Công Cá Nhân & Phiếu Lương",
+  "description": "Ứng dụng chấm công dọc hàng ngày, thống kê nghỉ phép và tính phiếu lương cá nhân chi tiết theo bảng công.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chấm Công Dọc — Theo Dõi Giờ Làm Việc</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+      min-height: 100vh;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .timeline-line {
+      position: absolute;
+      left: 15px;
+      top: 28px;
+      bottom: -16px;
+      width: 2px;
+      background-color: #e2e8f0;
+    }
+    .timeline-item:last-child .timeline-line {
+      display: none;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .pulse-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid currentColor;
+      animation: pulse-ring 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased py-0 sm:py-6 px-0 sm:px-4">
+
+  <!-- Vertical Mobile-First App Shell -->
+  <div class="max-w-md mx-auto bg-white sm:rounded-3xl shadow-xl border border-slate-200/80 min-h-screen sm:min-h-[820px] flex flex-col overflow-hidden relative">
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
+
+      <!-- TAB 0: BẢNG TÍCH HÀNG NGÀY (CÁ NHÂN) -->
+      <section id="viewGrid" class="space-y-3">
+        <!-- Daily Vertical Grid Table -->
+        <div class="rounded-2xl overflow-hidden border border-neutral-800 shadow-sm bg-neutral-900">
+          <div class="grid grid-cols-[34px_38px_1fr_1fr_1fr] text-center text-xs font-bold border-b border-neutral-700 bg-neutral-900 text-white">
+            <div id="gridMonthCorner" class="col-span-2 py-2.5 px-1 text-emerald-400 tabular-nums border-r border-neutral-700 flex items-center justify-center">12.2026</div>
+            <div class="py-2.5 px-1 text-yellow-200 border-r border-neutral-700 flex items-center justify-center leading-tight">Ngày công</div>
+            <div class="py-2.5 px-1 text-lime-200 border-r border-neutral-700 flex items-center justify-center leading-tight">Tăng ca</div>
+            <div class="py-2.5 px-1 text-cyan-200 flex items-center justify-center leading-tight">Chủ nhật</div>
+          </div>
+
+          <!-- Summary Row (Tổng) -->
+          <div class="grid grid-cols-[34px_38px_1fr_1fr_1fr] text-center text-xs font-extrabold border-b-2 border-neutral-700">
+            <div class="col-span-2 py-2 bg-white text-neutral-900 border-r border-neutral-400 flex items-center justify-center">Tổng</div>
+            <div id="sumWork" class="py-2 bg-yellow-200 text-neutral-900 border-r border-neutral-400 tabular-nums">0</div>
+            <div id="sumOt" class="py-2 bg-lime-200 text-neutral-900 border-r border-neutral-400 tabular-nums">0</div>
+            <div id="sumSun" class="py-2 bg-cyan-200 text-neutral-900 tabular-nums">0</div>
+          </div>
+
+          <!-- Daily Rows 1..31 -->
+          <div id="gridRows" class="divide-y divide-neutral-400/80"></div>
+        </div>
+
+        <!-- Leave Breakdown Summary from Grid -->
+        <div id="gridLeaveSummary" class="flex flex-wrap gap-1.5 text-[10px] font-semibold px-0.5"></div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
+          <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded bg-neutral-600 text-yellow-300 text-[9px] font-bold leading-3 text-center">10</span><span>Ngày 10: Nhận lương</span></span>
+          <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span>Hôm nay</span></span>
+        </div>
+
+        <!-- Bottom Month Strip & Quick Export (like reference) -->
+        <div class="flex items-center justify-between gap-2 bg-neutral-900 rounded-2xl px-2.5 py-2 text-xs">
+          <div id="gridMonthStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+          <button id="btnExportGridCsv" type="button" title="Xuất CSV bảng tích" class="px-2.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-emerald-400 font-semibold text-[11px] shrink-0 transition">
+            Xuất CSV
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: BẢNG TÍNH LƯƠNG (ĐỂ TRẮNG TÍNH NĂNG) -->
+      <section id="viewSalary" class="hidden min-h-[70vh] flex flex-col items-center justify-center text-center px-6">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h2 class="text-sm font-bold text-slate-700">Bảng tính lương</h2>
+        <p class="text-xs text-slate-400 mt-1">Khu vực này đang để trống tính năng.</p>
+      </section>
+
+      <!-- TAB 2: THỐNG KÊ THÁNG -->
+      <section id="viewStats" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">Thống kê tháng</h2>
+            <div class="flex items-center gap-1">
+              <button id="btnStatsPrevMonth" type="button" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600" aria-label="Tháng trước">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+              </button>
+              <span id="statsMonthTag" class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full tabular-nums">12/2026</span>
+              <button id="btnStatsNextMonth" type="button" class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600" aria-label="Tháng sau">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <div class="text-[11px] text-amber-800 font-medium">Ngày công</div>
+              <div id="statWorkDays" class="text-xl font-extrabold text-amber-900 tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="p-3 rounded-xl bg-lime-50 border border-lime-200">
+              <div class="text-[11px] text-lime-800 font-medium">Tăng ca</div>
+              <div id="statOtTotal" class="text-xl font-extrabold text-lime-900 tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="p-3 rounded-xl bg-cyan-50 border border-cyan-200">
+              <div class="text-[11px] text-cyan-800 font-medium">Chủ nhật</div>
+              <div id="statSunTotal" class="text-xl font-extrabold text-cyan-900 tabular-nums mt-0.5">0</div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Chi tiết nghỉ phép</h3>
+            <div id="statsLeaveBreakdown" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CÀI ĐẶT -->
+      <section id="viewSettings" class="hidden space-y-4">
+        <!-- 1. Chuyển dữ liệu -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Chuyển dữ liệu</h2>
+              <p class="text-[11px] text-slate-400">Xuất hoặc nhập file để chuyển sang máy khác</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnExportJson" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+              <span>Xuất dữ liệu</span>
+            </button>
+            <label for="inputImportJson" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+              <span>Nhập dữ liệu</span>
+              <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <div id="transferStatus" class="text-[11px] text-slate-500"></div>
+        </div>
+
+        <!-- 2. Sao lưu bằng Gmail -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Sao lưu bằng Gmail</h2>
+              <p class="text-[11px] text-slate-400">Gửi bản sao lưu bảng tích qua Gmail của bạn</p>
+            </div>
+          </div>
+
+          <div>
+            <label for="settingGmail" class="block text-xs font-medium text-slate-600 mb-1">Địa chỉ Gmail nhận sao lưu</label>
+            <input id="settingGmail" type="email" placeholder="tenban@gmail.com" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnBackupGmail" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <span>Mở Gmail sao lưu</span>
+            </button>
+            <button id="btnCopyBackup" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+              Sao chép
+            </button>
+          </div>
+          <div id="gmailBackupStatus" class="text-[11px] text-slate-400">Chưa sao lưu qua Gmail</div>
+        </div>
+
+        <!-- 3. Thông báo nhắc chấm công -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">Thông báo nhắc chấm công</h2>
+                <p class="text-[11px] text-slate-400">Nhắc nhở tích công hàng ngày</p>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="settingReminderEnabled" type="checkbox" class="sr-only peer" />
+              <div class="w-10 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="settingReminderTime" class="block text-xs font-medium text-slate-600 mb-1">Giờ nhắc</label>
+              <input id="settingReminderTime" type="time" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label for="settingReminderDays" class="block text-xs font-medium text-slate-600 mb-1">Lịch nhắc</label>
+              <select id="settingReminderDays" class="w-full text-xs font-medium border border-slate-200 rounded-xl px-2.5 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="workdays">Thứ 2 – Thứ 7</option>
+                <option value="everyday">Hàng ngày (cả CN)</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btnTestReminder" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
+            Gửi thông báo thử ngay
+          </button>
+          <div id="reminderStatus" class="text-[11px] text-slate-500"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (Sticky Vertical App Nav) -->
+    <nav class="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-2 flex items-center justify-around z-20">
+      <button type="button" data-tab="grid" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-indigo-600 font-semibold transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M9 4v16M15 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
+        <span class="text-[11px]">Bảng chấm công</span>
+      </button>
+      <button type="button" data-tab="salary" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[11px]">Tính lương</span>
+      </button>
+      <button type="button" data-tab="stats" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px]">Thống kê</span>
+      </button>
+      <button type="button" data-tab="settings" class="nav-tab flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-slate-400 hover:text-slate-700 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="text-[11px]">Cài đặt</span>
+      </button>
+    </nav>
+
+    <!-- In-Page Modal: Grid Number Input -->
+    <div id="gridValueModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-xs rounded-2xl p-4 space-y-3 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 id="gridModalTitle" class="text-sm font-bold text-slate-800">Nhập giá trị</h3>
+          <button id="btnCloseGridModal" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Ngày công: chọn công (0.5, 1) hoặc các loại phép -->
+        <div id="gridWorkChoices" class="hidden space-y-2">
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-quick-val="0.5" class="quick-grid-val py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-sm font-extrabold">0.5 công</button>
+            <button type="button" data-quick-val="1" class="quick-grid-val py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-sm font-extrabold">1 công</button>
+            <button type="button" data-quick-val="" class="quick-grid-val py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold">Xóa</button>
+          </div>
+          <div class="flex items-center justify-between pt-1"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tích phép năm & Nghỉ phép</span><span id="modalAnnualLeaveLeft" class="text-[10px] font-bold text-blue-600"></span></div>
+          <div class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1">Hưởng lương &amp; không trừ chuyên cần:</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-quick-val="PN" class="quick-grid-val py-2 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold">PN • Phép năm</button>
+            <button type="button" data-quick-val="PL" class="quick-grid-val py-2 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-bold">PL • Nghỉ lễ</button>
+          </div>
+          <div class="text-[10px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1">Các phép khác (bị trừ chuyên cần):</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-quick-val="VR" class="quick-grid-val py-2 px-2 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 text-xs font-bold">VR • Việc riêng</button>
+            <button type="button" data-quick-val="PB" class="quick-grid-val py-2 px-2 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-bold">PB • Phép bệnh</button>
+            <button type="button" data-quick-val="KP" class="col-span-2 quick-grid-val py-2 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold">KP • Nghỉ không phép</button>
+          </div>
+          <form id="gridWorkCustomForm" class="flex gap-2 pt-1 border-t border-slate-100">
+            <input id="gridWorkCustomInput" type="number" step="0.05" min="0" max="2" placeholder="Nhập số công tùy chọn (VD: 0.75)..." class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Lưu</button>
+          </form>
+        </div>
+
+        <!-- Tăng ca / Chủ nhật: nhập tự chọn + gợi ý nhanh -->
+        <div id="gridCustomSection" class="space-y-3">
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-quick-val="0.5" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">0.5</button>
+            <button type="button" data-quick-val="1" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">1</button>
+            <button type="button" data-quick-val="1.5" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">1.5</button>
+            <button type="button" data-quick-val="2" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">2</button>
+            <button type="button" data-quick-val="3" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">3</button>
+            <button type="button" data-quick-val="4" class="quick-grid-val py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">4</button>
+            <button type="button" data-quick-val="✓" class="quick-grid-val py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">✓</button>
+            <button type="button" data-quick-val="" class="quick-grid-val py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">Xóa</button>
+          </div>
+          <form id="gridValueForm" class="flex gap-2">
+            <input id="gridCustomInput" type="number" step="0.1" min="0" max="24" placeholder="Nhập số tự chọn..." class="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Lưu</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Page Confirm Modal -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-xs rounded-2xl p-5 space-y-4 shadow-2xl">
+        <h3 id="confirmTitle" class="text-sm font-bold text-slate-800">Xác nhận</h3>
+        <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+        <div class="flex gap-2">
+          <button id="btnConfirmCancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Không</button>
+          <button id="btnConfirmOk" type="button" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Đồng ý</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 -translate-y-2">
+      <div id="toastInner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center gap-2 whitespace-nowrap"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'cham_cong_doc_v2';
+      const LEAVE_CODES = ['PN', 'PL', 'VR', 'PB', 'KP'];
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+
+      function monthStrFromDate(dateStr) {
+        return dateStr.slice(0, 7);
+      }
+
+      function offsetDateStr(daysOffset) {
+        const d = new Date();
+        d.setDate(d.getDate() + daysOffset);
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      }
+
+      function createSampleGridData() {
+        const d1 = offsetDateStr(-3);
+        const d2 = offsetDateStr(-2);
+        const d3 = offsetDateStr(-1);
+        return {
+          [d1]: { work: '1', ot: '', sun: '' },
+          [d2]: { work: '1', ot: '2', sun: '' },
+          [d3]: { work: '0.5', ot: '', sun: '' }
+        };
+      }
+
+      const defaultState = {
+        settings: {
+          annualLeaveTotal: 12,
+          gmailEmail: '',
+          lastGmailBackup: '',
+          reminderEnabled: false,
+          reminderTime: '17:30',
+          reminderDays: 'workdays'
+        },
+        currentMonth: monthStrFromDate(todayStr()),
+        activeTab: 'grid',
+        gridData: createSampleGridData()
+      };
+
+      let state = loadState();
+      let confirmCallback = null;
+      let activeGridEdit = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          const tab = ['grid', 'salary', 'stats', 'settings'].includes(parsed.activeTab) ? parsed.activeTab : 'grid';
+          return {
+            settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+            currentMonth: parsed.currentMonth || monthStrFromDate(todayStr()),
+            activeTab: tab,
+            gridData: (parsed.gridData && typeof parsed.gridData === 'object') ? parsed.gridData : createSampleGridData()
+          };
+        } catch (e) {
+          return structuredClone(defaultState);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors inside restricted iframes
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatViDate(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+        return `${days[dt.getDay()]}, ${pad2(d)}/${pad2(m)}/${y}`;
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const inner = document.getElementById('toastInner');
+        inner.textContent = msg;
+        toast.classList.remove('opacity-0', '-translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        confirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      }
+
+      function parseGridNumeric(val) {
+        if (!val || LEAVE_CODES.includes(val)) return 0;
+        if (val === '✓') return 1;
+        const n = Number(val);
+        return Number.isNaN(n) ? 0 : n;
+      }
+
+      function getGridMonthTotals() {
+        const [y, m] = state.currentMonth.split('-').map(Number);
+        const daysInMonth = new Date(y, m, 0).getDate();
+        let sumWork = 0, sumOt = 0, sumSun = 0;
+        const leaves = { PN: 0, PL: 0, VR: 0, PB: 0, KP: 0 };
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = `${y}-${pad2(m)}-${pad2(day)}`;
+          const c = state.gridData[dateKey] || {};
+          if (LEAVE_CODES.includes(c.work)) {
+            leaves[c.work] += 1;
+          } else {
+            sumWork += parseGridNumeric(c.work);
+          }
+          sumOt += parseGridNumeric(c.ot);
+          sumSun += parseGridNumeric(c.sun);
+        }
+        return {
+          sumWork: Math.round(sumWork * 100) / 100,
+          sumOt: Math.round(sumOt * 100) / 100,
+          sumSun: Math.round(sumSun * 100) / 100,
+          leaves
+        };
+      }
+
+      function renderGrid() {
+        const [y, m] = state.currentMonth.split('-').map(Number);
+        document.getElementById('gridMonthCorner').textContent = `${pad2(m)}.${y}`;
+
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const today = todayStr();
+        const wdLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+        let sumWork = 0, sumOt = 0, sumSun = 0;
+        const rowsHtml = [];
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = `${y}-${pad2(m)}-${pad2(day)}`;
+          const dt = new Date(y, m - 1, day);
+          const wdIdx = dt.getDay();
+          const wdText = wdLabels[wdIdx];
+          const isWeekend = wdIdx === 0 || wdIdx === 6;
+          const isToday = dateKey === today;
+          const isPayday = day === 10;
+
+          const cellData = state.gridData[dateKey] || { work: '', ot: '', sun: '' };
+          sumWork += parseGridNumeric(cellData.work);
+          sumOt += parseGridNumeric(cellData.ot);
+          sumSun += parseGridNumeric(cellData.sun);
+
+          const dayBg = isToday
+            ? (isPayday ? 'bg-emerald-500 text-yellow-200 font-extrabold ring-1 ring-inset ring-yellow-300' : 'bg-emerald-500 text-white font-extrabold')
+            : (isPayday ? 'bg-neutral-600 text-yellow-300 font-extrabold' : 'bg-neutral-600 text-white font-semibold');
+          const wdColor = isWeekend ? 'text-rose-600 font-bold' : 'text-neutral-900 font-medium';
+
+          const wv = cellData.work || '';
+          let workCls = 'bg-yellow-200 hover:bg-yellow-300 text-neutral-900';
+          if (wv === 'PN' || wv === 'PL') workCls = 'bg-blue-100 hover:bg-blue-200 text-blue-800';
+          else if (wv === 'VR' || wv === 'PB') workCls = 'bg-orange-100 hover:bg-orange-200 text-orange-800';
+          else if (wv === 'KP') workCls = 'bg-rose-100 hover:bg-rose-200 text-rose-700';
+
+          rowsHtml.push(`
+            <div class="grid grid-cols-[34px_38px_1fr_1fr_1fr] text-center text-xs h-7 select-none">
+              <div title="${isPayday ? 'Ngày nhận lương' : ''}" class="${dayBg} border-r border-neutral-400/70 flex items-center justify-center tabular-nums">${day}</div>
+              <div class="bg-white ${wdColor} border-r border-neutral-400/70 flex items-center justify-center">${wdText}</div>
+              <button type="button" data-grid-date="${dateKey}" data-grid-col="work" class="${workCls} font-bold border-r border-neutral-400/70 flex items-center justify-center tabular-nums transition">${escapeHtml(wv)}</button>
+              <button type="button" data-grid-date="${dateKey}" data-grid-col="ot" class="bg-lime-200 hover:bg-lime-300 active:bg-lime-400 text-neutral-900 font-bold border-r border-neutral-400/70 flex items-center justify-center tabular-nums transition">${escapeHtml(cellData.ot || '')}</button>
+              <button type="button" data-grid-date="${dateKey}" data-grid-col="sun" class="bg-cyan-200 hover:bg-cyan-300 active:bg-cyan-400 text-neutral-900 font-bold flex items-center justify-center tabular-nums transition">${escapeHtml(cellData.sun || '')}</button>
+            </div>
+          `);
+        }
+
+        document.getElementById('gridRows').innerHTML = rowsHtml.join('');
+        document.getElementById('sumWork').textContent = Math.round(sumWork * 100) / 100;
+        document.getElementById('sumOt').textContent = Math.round(sumOt * 100) / 100;
+        document.getElementById('sumSun').textContent = Math.round(sumSun * 100) / 100;
+
+        const strip = [];
+        for (let offset = -2; offset <= 2; offset++) {
+          const dt = new Date(y, m - 1 + offset, 1);
+          const ym = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`;
+          const label = `${dt.getMonth() + 1}/${dt.getFullYear()}`;
+          const active = ym === state.currentMonth;
+          strip.push(`
+            <button type="button" data-strip-month="${ym}" class="px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums shrink-0 transition ${active ? 'border border-emerald-400 text-emerald-400 bg-emerald-500/10' : 'text-neutral-300 hover:text-white'}">${label}</button>
+          `);
+        }
+        document.getElementById('gridMonthStrip').innerHTML = strip.join('');
+
+        const { leaves } = getGridMonthTotals();
+        const dedDays = leaves.VR + leaves.PB + leaves.KP;
+        const leaveBadges = [
+          leaves.PN ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Phép năm (hưởng lương): ${leaves.PN}</span>` : '',
+          leaves.PL ? `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">Nghỉ lễ (hưởng lương): ${leaves.PL}</span>` : '',
+          leaves.VR ? `<span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">Việc riêng: ${leaves.VR}</span>` : '',
+          leaves.PB ? `<span class="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">Phép bệnh: ${leaves.PB}</span>` : '',
+          leaves.KP ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Không phép: ${leaves.KP}</span>` : '',
+          dedDays > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-bold">Trừ chuyên cần: ${dedDays} ngày</span>` : ''
+        ].filter(Boolean);
+        document.getElementById('gridLeaveSummary').innerHTML = leaveBadges.join('');
+      }
+
+      function renderStats() {
+        const [y, m] = state.currentMonth.split('-');
+        document.getElementById('statsMonthTag').textContent = `${m}/${y}`;
+        const { sumWork, sumOt, sumSun, leaves } = getGridMonthTotals();
+        document.getElementById('statWorkDays').textContent = sumWork;
+        document.getElementById('statOtTotal').textContent = `${sumOt}h`;
+        document.getElementById('statSunTotal').textContent = sumSun;
+
+        const annualTotal = Number(state.settings.annualLeaveTotal) || 12;
+        const annualLeft = Math.max(0, annualTotal - leaves.PN);
+        const paidDays = Math.round((sumWork + leaves.PN + leaves.PL) * 100) / 100;
+        const dedDays = leaves.VR + leaves.PB + leaves.KP;
+        document.getElementById('statsLeaveBreakdown').innerHTML = `
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-emerald-700 font-semibold">Tổng công hưởng lương (Công + PN + Lễ)</span><span class="font-extrabold text-emerald-700 tabular-nums">${paidDays} ngày</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">Phép năm (PN) — hưởng lương, không trừ CC</span><span class="font-bold text-blue-700 tabular-nums">${leaves.PN} ngày (còn ${annualLeft}/${annualTotal})</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">Nghỉ lễ (PL) — hưởng lương, không trừ CC</span><span class="font-bold text-sky-700 tabular-nums">${leaves.PL} ngày</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">Việc riêng (VR) — trừ chuyên cần</span><span class="font-bold text-orange-700 tabular-nums">${leaves.VR} ngày</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">Phép bệnh (PB) — trừ chuyên cần</span><span class="font-bold text-purple-700 tabular-nums">${leaves.PB} ngày</span></div>
+          <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-600">Nghỉ không phép (KP) — trừ chuyên cần</span><span class="font-bold text-rose-700 tabular-nums">${leaves.KP} ngày</span></div>
+          <div class="flex justify-between pt-2"><span class="font-bold text-slate-700">Trạng thái chuyên cần</span><span class="font-extrabold ${dedDays > 0 ? 'text-rose-600' : 'text-emerald-600'}">${dedDays > 0 ? `Bị trừ chuyên cần (${dedDays} ngày nghỉ)` : 'Đủ chuyên cần'}</span></div>
+        `;
+      }
+
+      function renderSettings() {
+        document.getElementById('settingGmail').value = state.settings.gmailEmail || '';
+        document.getElementById('gmailBackupStatus').textContent = state.settings.lastGmailBackup
+          ? `Đã mở Gmail sao lưu lúc ${state.settings.lastGmailBackup}`
+          : 'Chưa sao lưu qua Gmail';
+
+        document.getElementById('settingReminderEnabled').checked = !!state.settings.reminderEnabled;
+        document.getElementById('settingReminderTime').value = state.settings.reminderTime || '17:30';
+        document.getElementById('settingReminderDays').value = state.settings.reminderDays || 'workdays';
+
+        const countDays = Object.keys(state.gridData || {}).length;
+        document.getElementById('transferStatus').textContent = `Hiện đang lưu ${countDays} ngày có dữ liệu.`;
+      }
+
+      function renderTabs() {
+        document.getElementById('viewGrid').classList.toggle('hidden', state.activeTab !== 'grid');
+        document.getElementById('viewSalary').classList.toggle('hidden', state.activeTab !== 'salary');
+        document.getElementById('viewStats').classList.toggle('hidden', state.activeTab !== 'stats');
+        document.getElementById('viewSettings').classList.toggle('hidden', state.activeTab !== 'settings');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          btn.classList.toggle('text-indigo-600', isActive);
+          btn.classList.toggle('font-semibold', isActive);
+          btn.classList.toggle('text-slate-400', !isActive);
+          btn.classList.toggle('font-medium', !isActive);
+        });
+      }
+
+      function renderAll() {
+        renderGrid();
+        renderStats();
+        renderSettings();
+        renderTabs();
+      }
+
+      function shiftMonth(delta) {
+        const [y, m] = state.currentMonth.split('-').map(Number);
+        const dt = new Date(y, m - 1 + delta, 1);
+        state.currentMonth = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`;
+        saveState();
+        renderAll();
+      }
+
+      function exportGridCsv() {
+        const [y, m] = state.currentMonth.split('-').map(Number);
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const wdLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+        const headers = ['Ngay', 'Thu', 'NgayCong', 'TangCa', 'ChuNhat'];
+        const rows = [];
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateKey = `${y}-${pad2(m)}-${pad2(day)}`;
+          const wdText = wdLabels[new Date(y, m - 1, day).getDay()];
+          const c = state.gridData[dateKey] || { work: '', ot: '', sun: '' };
+          rows.push([dateKey, wdText, c.work || '', c.ot || '', c.sun || ''].join(','));
+        }
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bang-tich-${state.currentMonth}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Đã tải bang-tich-${state.currentMonth}.csv`);
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép tóm tắt');
+        } catch (e) {
+          showToast('Không thể sao chép tự động');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Wire events
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          renderTabs();
+        });
+      });
+
+      document.getElementById('btnStatsPrevMonth').addEventListener('click', () => shiftMonth(-1));
+      document.getElementById('btnStatsNextMonth').addEventListener('click', () => shiftMonth(1));
+
+      document.getElementById('gridRows').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-grid-date]');
+        if (!btn) return;
+        const dateKey = btn.dataset.gridDate;
+        const col = btn.dataset.gridCol;
+        if (!state.gridData[dateKey]) {
+          state.gridData[dateKey] = { work: '', ot: '', sun: '' };
+        }
+        const colNames = { work: 'Ngày công', ot: 'Tăng ca', sun: 'Chủ nhật' };
+        activeGridEdit = { dateKey, col };
+        document.getElementById('gridModalTitle').textContent = `${colNames[col]} • ${formatViDate(dateKey)}`;
+        const isWorkCol = col === 'work';
+        document.getElementById('gridWorkChoices').classList.toggle('hidden', !isWorkCol);
+        document.getElementById('gridCustomSection').classList.toggle('hidden', isWorkCol);
+        if (isWorkCol) {
+          const { leaves } = getGridMonthTotals();
+          const totalPN = Number(state.settings.annualLeaveTotal) || 12;
+          document.getElementById('modalAnnualLeaveLeft').textContent = `Còn ${Math.max(0, totalPN - leaves.PN)}/${totalPN} ngày PN`;
+        }
+        const cur = state.gridData[dateKey][col];
+        const customInput = document.getElementById('gridCustomInput');
+        const workCustomInput = document.getElementById('gridWorkCustomInput');
+        customInput.value = (cur && cur !== '✓') ? cur : '';
+        workCustomInput.value = (isWorkCol && cur && !LEAVE_CODES.includes(cur) && cur !== '✓') ? cur : '';
+        document.getElementById('gridValueModal').classList.remove('hidden');
+        if (!isWorkCol) {
+          setTimeout(() => customInput.focus(), 50);
+        }
+      });
+
+      document.getElementById('gridMonthStrip').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-strip-month]');
+        if (!btn) return;
+        state.currentMonth = btn.dataset.stripMonth;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btnExportGridCsv').addEventListener('click', exportGridCsv);
+      function buildBackupPayload() {
+        return JSON.stringify({
+          app: 'cham_cong_doc',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          settings: state.settings,
+          gridData: state.gridData
+        }, null, 2);
+      }
+
+      function buildGmailBodyText() {
+        const { sumWork, sumOt, sumSun, leaves } = getGridMonthTotals();
+        return [
+          `Sao lưu bảng chấm công tháng ${state.currentMonth}`,
+          `- Ngày công: ${sumWork}`,
+          `- Tăng ca: ${sumOt}`,
+          `- Chủ nhật: ${sumSun}`,
+          `- Phép năm: ${leaves.PN} | Phép lễ: ${leaves.PL} | Việc riêng: ${leaves.VR} | Bệnh: ${leaves.PB} | Không phép: ${leaves.KP}`,
+          '',
+          '--- DỮ LIỆU KHÔI PHỤC (JSON) ---',
+          buildBackupPayload()
+        ].join('\n');
+      }
+
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const payload = buildBackupPayload();
+        const blob = new Blob([payload], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cham-cong-backup-${todayStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Đã xuất file dữ liệu JSON');
+      });
+
+      document.getElementById('inputImportJson').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (!parsed || typeof parsed.gridData !== 'object') {
+              showToast('File không đúng định dạng sao lưu');
+              return;
+            }
+            openConfirm('Nhập dữ liệu', 'Dữ liệu mới sẽ thay thế dữ liệu bảng tích hiện tại. Tiếp tục?', () => {
+              state.gridData = parsed.gridData || {};
+              if (parsed.settings && typeof parsed.settings === 'object') {
+                state.settings = { ...state.settings, ...parsed.settings };
+              }
+              saveState();
+              renderAll();
+              showToast('Đã nhập dữ liệu thành công');
+            });
+          } catch (err) {
+            showToast('Không thể đọc file JSON');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('settingGmail').addEventListener('input', e => {
+        state.settings.gmailEmail = e.target.value.trim();
+        saveState();
+      });
+
+      document.getElementById('btnBackupGmail').addEventListener('click', () => {
+        const to = (state.settings.gmailEmail || '').trim();
+        const subject = `Sao lưu chấm công tháng ${state.currentMonth} (${todayStr()})`;
+        const body = buildGmailBodyText();
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        const now = new Date();
+        state.settings.lastGmailBackup = `${pad2(now.getHours())}:${pad2(now.getMinutes())} ${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
+        saveState();
+        renderSettings();
+        window.open(gmailUrl, '_blank', 'noopener');
+        showToast('Đang mở Gmail để gửi sao lưu');
+      });
+
+      document.getElementById('btnCopyBackup').addEventListener('click', () => {
+        const text = buildGmailBodyText();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Đã sao chép nội dung sao lưu')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fireReminderNotification(isTest = false) {
+        const title = 'Nhắc chấm công hôm nay';
+        const body = isTest
+          ? 'Thông báo nhắc chấm công đang hoạt động!'
+          : 'Đừng quên tích ngày công và tăng ca hôm nay nhé.';
+        try {
+          if ('Notification' in window) {
+            if (Notification.permission === 'granted') {
+              new Notification(title, { body });
+              document.getElementById('reminderStatus').textContent = 'Đã gửi thông báo trình duyệt.';
+              showToast(body);
+              return;
+            } else if (Notification.permission !== 'denied') {
+              Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                  new Notification(title, { body });
+                  document.getElementById('reminderStatus').textContent = 'Đã cấp quyền và gửi thông báo.';
+                } else {
+                  document.getElementById('reminderStatus').textContent = 'Trình duyệt chưa cấp quyền thông báo; sẽ nhắc bằng thông báo trong app.';
+                }
+              });
+            }
+          }
+        } catch (err) {
+          // Fallback to in-app toast
+        }
+        showToast(body);
+      }
+
+      document.getElementById('settingReminderEnabled').addEventListener('change', e => {
+        state.settings.reminderEnabled = e.target.checked;
+        saveState();
+        if (e.target.checked) {
+          try {
+            if ('Notification' in window && Notification.permission === 'default') {
+              Notification.requestPermission();
+            }
+          } catch (err) {}
+          showToast(`Đã bật nhắc chấm công lúc ${state.settings.reminderTime}`);
+        } else {
+          showToast('Đã tắt nhắc chấm công');
+        }
+      });
+
+      document.getElementById('settingReminderTime').addEventListener('change', e => {
+        state.settings.reminderTime = e.target.value || '17:30';
+        saveState();
+        showToast(`Đã đặt giờ nhắc ${state.settings.reminderTime}`);
+      });
+
+      document.getElementById('settingReminderDays').addEventListener('change', e => {
+        state.settings.reminderDays = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('btnTestReminder').addEventListener('click', () => {
+        fireReminderNotification(true);
+      });
+
+      let lastRemindedMinute = '';
+      setInterval(() => {
+        if (!state.settings.reminderEnabled) return;
+        const now = new Date();
+        if (state.settings.reminderDays === 'workdays' && now.getDay() === 0) return;
+        const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        const key = `${todayStr()}_${hhmm}`;
+        if (hhmm === state.settings.reminderTime && lastRemindedMinute !== key) {
+          lastRemindedMinute = key;
+          fireReminderNotification(false);
+        }
+      }, 15000);
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        const fn = confirmCallback;
+        closeConfirm();
+        if (fn) fn();
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
