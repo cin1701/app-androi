@@ -1,8 +1,8 @@
-node_modules/
-build/
-dist/
-dev-dist/
-coverage/
+/target
+/dist
+/node_modules
+/android
+*.apk
 .DS_Store
 *.log
 .env*

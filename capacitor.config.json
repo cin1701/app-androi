@@ -1,0 +1,8 @@
+{
+  "appId": "com.chamcong.canhan",
+  "appName": "Chấm Công Cá Nhân",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
